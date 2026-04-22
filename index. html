@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>SIM Dicky - Ultimate GIS</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css"/>
+
+<style>
+body { margin:0; font-family:'Segoe UI', sans-serif; }
+
+#judul{
+background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+color:white;
+text-align:center;
+padding:15px;
+font-size:20px;
+font-weight:bold;
+}
+
+#map{height:92vh;}
+</style>
+</head>
+<body>
+
+<div id="judul">🌐 SIM Dicky - Smart GIS INSTIPER</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+<script>
+
+// INIT MAP
+var map = L.map('map').setView([-7.7619,110.4096],18);
+
+// BASEMAP
+var satelit = L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{
+subdomains:['mt0','mt1','mt2','mt3']
+}).addTo(map);
+
+var normal = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+
+// LAYER CONTROL
+L.control.layers({"Satelit":satelit,"Normal":normal}).addTo(map);
+
+// SEARCH
+L.Control.geocoder().addTo(map);
+
+// LOKASI USER
+map.locate({setView:false});
+map.on('locationfound', function(e){
+L.circle(e.latlng,{radius:20,color:'blue'}).addTo(map)
+.bindPopup("Lokasi kamu").openPopup();
+});
+
+// WARNA
+var warna=["#3498db","#e74c3c","#2ecc71","#9b59b6","#f39c12","#1abc9c"];
+
+// LUAS
+function luas(c){
+let a=0;
+for(let i=0;i<c.length;i++){
+let j=(i+1)%c.length;
+a+=c[i][1]*c[j][0];
+a-=c[j][1]*c[i][0];
+}
+return Math.abs(a*12365).toFixed(0);
+}
+
+// BATAS INSTIPER
+var batas=[
+[-7.7626,110.4089],
+[-7.7626,110.4103],
+[-7.7609,110.4103],
+[-7.7609,110.4089]
+];
+
+L.polygon(batas,{color:"#fff",fillOpacity:0}).addTo(map);
+
+// QUERY GEDUNG
+var query=`
+[out:json][timeout:25];
+(
+way["building"](poly:"-7.7626 110.4089 -7.7626 110.4103 -7.7609 110.4103 -7.7609 110.4089");
+);
+out body;
+>;
+out skel qt;
+`;
+
+fetch("https://overpass-api.de/api/interpreter",{
+method:"POST",
+body:query
+})
+.then(r=>r.json())
+.then(d=>{
+
+let nodes={};
+let i=0;
+
+d.elements.forEach(e=>{
+if(e.type==="node"){
+nodes[e.id]=[e.lat,e.lon];
+}
+});
+
+d.elements.forEach(e=>{
+if(e.type==="way"){
+
+let coords=e.nodes.map(n=>nodes[n]);
+
+let poly=L.polygon(coords,{
+color:warna[i%warna.length],
+fillColor:warna[i%warna.length],
+fillOpacity:0.6,
+weight:2
+}).addTo(map);
+
+let nama=e.tags && e.tags.name ? e.tags.name : "Gedung INSTIPER";
+
+poly.bindPopup(`
+<b>${nama}</b><br>
+Luas: ${luas(coords)} m²
+`);
+
+i++;
+}
+});
+
+});
+
+</script>
+</body>
+</html>
